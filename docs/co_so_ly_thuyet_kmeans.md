@@ -54,3 +54,73 @@ Sau khi có $k$ Centroid khởi tạo $\mu_1^{(0)}, \dots, \mu_k^{(0)}$, K-Means
    $$\mu_j^{(t+1)} = \frac{1}{|C_j|} \sum_{x_i \in C_j} x_i$$
 
 Mỗi bước Cluster Assignment và Centroid Update đều làm SSE không tăng (giảm hoặc giữ nguyên). Thuật toán dừng khi cách gán cụm không thay đổi, độ dịch chuyển của các Centroid nhỏ hơn ngưỡng dung sai `tol`, hoặc đạt số vòng lặp tối đa `max_iter`.
+
+## 4. Ví dụ minh họa một vòng Cluster Assignment và Centroid Update
+
+Để minh họa trực quan cơ chế hoạt động của K-Means, xét một tập dữ liệu nhỏ gồm 4 khách hàng với hai feature là `Fresh` và `Milk`, cần phân thành $k = 2$ cụm:
+
+- $A = (1, 1)$
+- $B = (3, 1)$
+- $C = (8, 8)$
+- $D = (10, 8)$
+
+**Bước 0 — Centroid Initialization:**
+Chọn hai Centroid khởi tạo tại $A$ và $C$:
+
+$$c_1^{(0)} = (1, 1), \qquad c_2^{(0)} = (8, 8)$$
+
+**Bước 1 — Cluster Assignment:**
+Tính Euclidean Distance từ từng điểm đến hai Centroid khởi tạo $c_1^{(0)}$ và $c_2^{(0)}$:
+
+- Điểm $A = (1, 1)$:
+  - $d(A, c_1^{(0)}) = \sqrt{(1 - 1)^2 + (1 - 1)^2} = 0$
+  - $d(A, c_2^{(0)}) = \sqrt{(1 - 8)^2 + (1 - 8)^2} = \sqrt{49 + 49} = \sqrt{98} \approx 9{,}90$
+  - Vì $0 < 9{,}90$, gán $A$ vào **Cụm 1**.
+- Điểm $B = (3, 1)$:
+  - $d(B, c_1^{(0)}) = \sqrt{(3 - 1)^2 + (1 - 1)^2} = \sqrt{4 + 0} = 2$
+  - $d(B, c_2^{(0)}) = \sqrt{(3 - 8)^2 + (1 - 8)^2} = \sqrt{25 + 49} = \sqrt{74} \approx 8{,}60$
+  - Vì $2 < 8{,}60$, gán $B$ vào **Cụm 1**.
+- Điểm $C = (8, 8)$:
+  - $d(C, c_1^{(0)}) = \sqrt{(8 - 1)^2 + (8 - 1)^2} = \sqrt{98} \approx 9{,}90$
+  - $d(C, c_2^{(0)}) = \sqrt{(8 - 8)^2 + (8 - 8)^2} = 0$
+  - Vì $0 < 9{,}90$, gán $C$ vào **Cụm 2**.
+- Điểm $D = (10, 8)$:
+  - $d(D, c_1^{(0)}) = \sqrt{(10 - 1)^2 + (8 - 1)^2} = \sqrt{81 + 49} = \sqrt{130} \approx 11{,}40$
+  - $d(D, c_2^{(0)}) = \sqrt{(10 - 8)^2 + (8 - 8)^2} = \sqrt{4 + 0} = 2$
+  - Vì $2 < 11{,}40$, gán $D$ vào **Cụm 2**.
+
+Bảng tổng hợp kết quả gán cụm sau Bước 1:
+
+| Điểm | Tọa độ `(Fresh, Milk)` | $d(\cdot, c_1^{(0)})$ | $d(\cdot, c_2^{(0)})$ | Cụm được gán |
+| --- | :---: | :---: | :---: | :---: |
+| $A$ | $(1, 1)$ | $0{,}00$ | $\sqrt{98} \approx 9{,}90$ | Cụm 1 |
+| $B$ | $(3, 1)$ | $2{,}00$ | $\sqrt{74} \approx 8{,}60$ | Cụm 1 |
+| $C$ | $(8, 8)$ | $\sqrt{98} \approx 9{,}90$ | $0{,}00$ | Cụm 2 |
+| $D$ | $(10, 8)$ | $\sqrt{130} \approx 11{,}40$ | $2{,}00$ | Cụm 2 |
+
+Hai cụm thu được là $C_1 = \{A, B\}$ và $C_2 = \{C, D\}$. Trước khi cập nhật tâm, tổng bình phương khoảng cách đến các Centroid cũ là:
+
+$$\text{SSE}^{(0)} = d(A, c_1^{(0)})^2 + d(B, c_1^{(0)})^2 + d(C, c_2^{(0)})^2 + d(D, c_2^{(0)})^2 = 0^2 + 2^2 + 0^2 + 2^2 = 8$$
+
+**Bước 2 — Centroid Update:**
+Cập nhật mỗi Centroid bằng trung bình cộng theo từng feature của các điểm thuộc cụm tương ứng:
+
+- Cụm 1 ($C_1 = \{A(1,1), B(3,1)\}$):
+  $$c_1^{(1)} = \left(\frac{1 + 3}{2}, \frac{1 + 1}{2}\right) = (2, 1)$$
+- Cụm 2 ($C_2 = \{C(8,8), D(10,8)\}$):
+  $$c_2^{(1)} = \left(\frac{8 + 10}{2}, \frac{8 + 8}{2}\right) = (9, 8)$$
+
+Tính lại SSE sau khi cập nhật Centroid:
+
+- $d(A, c_1^{(1)})^2 = (1 - 2)^2 + (1 - 1)^2 = 1$
+- $d(B, c_1^{(1)})^2 = (3 - 2)^2 + (1 - 1)^2 = 1$
+- $d(C, c_2^{(1)})^2 = (8 - 9)^2 + (8 - 8)^2 = 1$
+- $d(D, c_2^{(1)})^2 = (10 - 9)^2 + (8 - 8)^2 = 1$
+
+$$\text{SSE}^{(1)} = 1 + 1 + 1 + 1 = 4$$
+
+SSE giảm từ $8$ xuống $4$ sau một bước Centroid Update. Nếu tiếp tục sang vòng lặp kế tiếp, khoảng cách từ $A, B$ đến $c_1^{(1)}$ đều bằng $1$ (nhỏ hơn nhiều so với khoảng cách đến $c_2^{(1)}$, lần lượt là $\sqrt{113} \approx 10{,}63$ và $\sqrt{85} \approx 9{,}22$), còn $C, D$ đều cách $c_2^{(1)}$ bằng $1$ (nhỏ hơn nhiều so với khoảng cách đến $c_1^{(1)}$, lần lượt là $\sqrt{85} \approx 9{,}22$ và $\sqrt{113} \approx 10{,}63$). Vì cách gán cụm không thay đổi nên thuật toán hội tụ.
+
+![Minh họa một vòng Cluster Assignment và Centroid Update](images/theory/centroid_update_example.png)
+
+*Hình 2.1. Minh họa trực quan bước Cluster Assignment (trái) và Centroid Update (phải) trên tập dữ liệu 4 điểm với hai feature `Fresh` và `Milk`.*
