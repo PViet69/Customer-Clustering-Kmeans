@@ -65,3 +65,30 @@ def summarize_distributions(
         }
     )
     return distribution_comparison, scaling_summary
+
+
+def validate_scaled_features(
+    df: pd.DataFrame,
+    X_raw: pd.DataFrame,
+    metadata: pd.DataFrame,
+    X_log: pd.DataFrame,
+    X_scaled: pd.DataFrame,
+    scaler: StandardScaler,
+) -> None:
+    """Verify shape, finiteness, zero-mean/unit-std scaling, and exact invertibility."""
+    assert X_scaled.shape == (440, 6)
+    assert list(X_scaled.columns) == SPENDING
+    assert not set(CONTEXT).intersection(X_scaled.columns)
+    assert X_scaled.index.equals(metadata.index)
+    assert np.isfinite(X_scaled.to_numpy()).all()
+    np.testing.assert_allclose(X_scaled.mean(), 0, atol=1e-10)
+    np.testing.assert_allclose(X_scaled.std(ddof=0), 1, atol=1e-10)
+    np.testing.assert_allclose(X_log.skew(), X_scaled.skew(), atol=1e-10)
+    np.testing.assert_allclose(
+        np.expm1(scaler.inverse_transform(X_scaled)),
+        X_raw.to_numpy(),
+        rtol=1e-10,
+        atol=1e-8,
+    )
+    assert X_raw.equals(df.loc[:, SPENDING])
+    assert metadata.equals(df.loc[:, CONTEXT])
