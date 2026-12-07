@@ -92,3 +92,32 @@ def validate_scaled_features(
     )
     assert X_raw.equals(df.loc[:, SPENDING])
     assert metadata.equals(df.loc[:, CONTEXT])
+
+
+def plot_histograms_before_after(
+    X_raw: pd.DataFrame,
+    X_log: pd.DataFrame,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot side-by-side raw vs. log1p histograms for all six spending features."""
+    sns.set_theme(style="whitegrid", context="notebook")
+    plt.rcParams.update({"figure.dpi": 110, "axes.unicode_minus": False})
+    fig, axes = plt.subplots(6, 2, figsize=(13, 19), constrained_layout=True)
+    for row, col in enumerate(SPENDING):
+        sns.histplot(X_raw[col], bins=30, color="#35758A", ax=axes[row, 0])
+        sns.histplot(X_log[col], bins=30, color="#578C65", ax=axes[row, 1])
+        axes[row, 0].set(
+            title=f"{col} — gốc",
+            xlabel="Chi tiêu năm (m.u.)",
+            ylabel="Số khách hàng",
+        )
+        axes[row, 1].set(
+            title=f"{col} — log1p",
+            xlabel="ln(1 + chi tiêu)",
+            ylabel="Số khách hàng",
+        )
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
