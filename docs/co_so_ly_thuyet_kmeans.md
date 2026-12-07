@@ -33,26 +33,28 @@ Một số tính chất quan trọng của SSE:
 - Khi tăng số cụm $k$, SSE giảm đơn điệu (về lý thuyết $\text{SSE} = 0$ khi $k = n$, mỗi điểm là một cụm riêng). Do đó không thể chọn $k$ chỉ bằng cách tìm giá trị SSE nhỏ nhất.
 - Không được so sánh trực tiếp trị số SSE giữa hai không gian tiền xử lý khác nhau (ví dụ `StandardScaler` trên dữ liệu gốc so với `log1p → StandardScaler`), vì thang đo và hình học không gian của hai tập đầu vào khác nhau.
 
-## 3. Centroid Initialization và quy trình lặp của K-Means
+## 3. Cách hoạt động của thuật toán K-Means
 
-### 3.1 Centroid Initialization
+### 3.1 Quy trình hoạt động của K-Means
 
-Thuật toán Lloyd cho K-Means hoạt động theo cơ chế **local iterative optimization** (chỉ giảm dần SSE từng bước và có thể dừng ở **local minimum** thay vì **global minimum**), nên kết quả cuối cùng phụ thuộc vào vị trí các Centroid khởi tạo ban đầu (**Centroid Initialization**):
+Với tập dữ liệu đầu vào và số cụm $k$ cho trước, thuật toán K-Means (thuật toán Lloyd) hoạt động qua một vòng lặp gồm các bước sau:
+
+1. **Khởi tạo (Centroid Initialization):** chọn $k$ điểm làm tọa độ tâm cụm ban đầu $\mu_1^{(0)}, \dots, \mu_k^{(0)}$.
+2. **Cluster Assignment (Gán cụm):** ở vòng lặp $t$, tính Euclidean Distance từ mỗi điểm dữ liệu $x_i$ đến tất cả $k$ Centroid hiện tại và gán $x_i$ vào cụm có Centroid gần nhất:
+   $$c(i) = \arg\min_{j \in \{1, \dots, k\}} \|x_i - \mu_j^{(t)}\|_2^2$$
+3. **Centroid Update (Cập nhật tâm cụm):** với mỗi cụm $C_j$, tính lại tọa độ Centroid mới bằng trung bình cộng theo từng feature của các điểm đang thuộc cụm $C_j$:
+   $$\mu_j^{(t+1)} = \frac{1}{|C_j|} \sum_{x_i \in C_j} x_i$$
+4. **Kiểm tra hội tụ:** lặp lại Bước 2 và Bước 3 cho đến khi cách gán cụm không còn thay đổi, độ dịch chuyển của các Centroid nhỏ hơn ngưỡng dung sai `tol`, hoặc đạt số vòng lặp tối đa `max_iter`.
+
+Mỗi bước Cluster Assignment và Centroid Update đều làm SSE không tăng (giảm hoặc giữ nguyên), nên thuật toán chắc chắn dừng sau một số hữu hạn vòng lặp.
+
+### 3.2 Ảnh hưởng của Centroid Initialization
+
+Vì quy trình trên hoạt động theo cơ chế **local iterative optimization** (chỉ giảm dần SSE từng bước và có thể dừng ở **local minimum** thay vì **global minimum**), kết quả cuối cùng phụ thuộc vào vị trí các Centroid khởi tạo ở Bước 1:
 
 - **Khởi tạo ngẫu nhiên (Random Initialization):** chọn ngẫu nhiên $k$ điểm trong tập dữ liệu làm Centroid ban đầu. Cách này đơn giản nhưng dễ rơi vào **local minimum** kém nếu các Centroid khởi tạo nằm quá gần nhau.
 - **Khởi tạo `k-means++`:** chọn Centroid đầu tiên ngẫu nhiên, sau đó chọn dần các Centroid tiếp theo với xác suất tỷ lệ thuận với bình phương khoảng cách đến Centroid gần nhất đã chọn. Cách này giúp các Centroid ban đầu trải đều hơn, cải thiện chất lượng nghiệm và rút ngắn số vòng lặp hội tụ.
 - **Lặp nhiều lần khởi tạo (`n_init`) và cố định hạt giống (`random_state`):** để giảm rủi ro phụ thuộc vào một lần khởi tạo duy nhất, thuật toán thường chạy độc lập `n_init` lần với các hạt giống khác nhau và giữ lại nghiệm có SSE nhỏ nhất. Cố định `random_state` bảo đảm kết quả có thể tái lập chính xác khi chạy lại mã nguồn.
-
-### 3.2 Quy trình lặp (Cluster Assignment và Centroid Update)
-
-Sau khi có $k$ Centroid khởi tạo $\mu_1^{(0)}, \dots, \mu_k^{(0)}$, K-Means lặp lại hai bước luân phiên ở mỗi vòng $t = 0, 1, 2, \dots$:
-
-1. **Cluster Assignment (Gán cụm):** với mỗi điểm dữ liệu $x_i$, tính Euclidean Distance từ $x_i$ đến tất cả $k$ Centroid hiện tại và gán $x_i$ vào cụm có Centroid gần nhất:
-   $$c(i) = \arg\min_{j \in \{1, \dots, k\}} \|x_i - \mu_j^{(t)}\|_2^2$$
-2. **Centroid Update (Cập nhật tâm cụm):** với mỗi cụm $C_j$, tính lại tọa độ Centroid mới bằng trung bình cộng theo từng feature của các điểm đang thuộc cụm $C_j$:
-   $$\mu_j^{(t+1)} = \frac{1}{|C_j|} \sum_{x_i \in C_j} x_i$$
-
-Mỗi bước Cluster Assignment và Centroid Update đều làm SSE không tăng (giảm hoặc giữ nguyên). Thuật toán dừng khi cách gán cụm không thay đổi, độ dịch chuyển của các Centroid nhỏ hơn ngưỡng dung sai `tol`, hoặc đạt số vòng lặp tối đa `max_iter`.
 
 ## 4. Ví dụ minh họa một vòng Cluster Assignment và Centroid Update
 
