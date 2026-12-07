@@ -160,3 +160,48 @@ def evaluate_seed_stability(
             }
         )
     return pd.DataFrame(stability_rows), stability_rows
+
+
+def plot_elbow_comparison(
+    metrics_df: pd.DataFrame,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot SSE Elbow curves on separate y-axes for both preprocessing spaces."""
+    sns.set_theme(style="whitegrid")
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.8), constrained_layout=True)
+
+    for ax, pipe_name in zip(axes, ["StandardScaler", "log1p -> StandardScaler"]):
+        sub = metrics_df[metrics_df["pipeline"] == pipe_name]
+        ax.plot(
+            sub["k"],
+            sub["sse"],
+            marker="o",
+            linewidth=2.2,
+            markersize=8,
+            color=PIPELINE_PALETTE[pipe_name],
+        )
+        for _, row in sub.iterrows():
+            ax.annotate(
+                f"{row['sse']:.1f}",
+                (row["k"], row["sse"]),
+                textcoords="offset points",
+                xytext=(0, 8),
+                ha="center",
+                fontsize=9,
+            )
+        ax.set_title(f"Elbow (SSE) — {pipe_name}", fontsize=11.5, fontweight="bold")
+        ax.set_xlabel("Số cụm (k)")
+        ax.set_ylabel("SSE (Inertia trong không gian riêng)")
+        ax.set_xticks(K_VALUES)
+        ax.set_ylim(bottom=min(sub["sse"]) * 0.88, top=max(sub["sse"]) * 1.09)
+
+    fig.suptitle(
+        "So sánh đường cong Elbow (k = 2–6) — Lưu ý: không so trực tiếp trị số SSE giữa hai không gian",
+        fontsize=11,
+        y=1.03,
+    )
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
