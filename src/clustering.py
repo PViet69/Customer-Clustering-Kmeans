@@ -74,3 +74,54 @@ def build_preprocessing_spaces(
         assert X.shape == (440, 6)
         assert np.isfinite(X.to_numpy()).all()
     return pipelines
+
+
+def run_kmeans_grid(
+    pipelines: dict[str, pd.DataFrame],
+    k_values: list[int] = K_VALUES,
+    init: str = INIT_METHOD,
+    n_init: int = N_INIT,
+    random_state: int = RANDOM_STATE,
+) -> tuple[pd.DataFrame, dict[tuple[str, int], KMeans], dict[tuple[str, int], np.ndarray]]:
+    """Fit K-Means across k=2..6 for each preprocessing space and record metrics."""
+    records: list[dict[str, object]] = []
+    models: dict[tuple[str, int], KMeans] = {}
+    labels_store: dict[tuple[str, int], np.ndarray] = {}
+
+    for pipe_name, X in pipelines.items():
+        sse_k1 = float(np.sum((X.to_numpy() - X.to_numpy().mean(axis=0)) ** 2))
+        prev_sse = sse_k1
+        for k in k_values:
+            km = KMeans(
+                n_clusters=k,
+                init=init,
+                n_init=n_init,
+                random_state=random_state,
+            )
+            labels = km.fit_predict(X)
+            sse = float(km.inertia_)
+            sil = float(silhouette_score(X, labels))
+            db = float(davies_bouldin_score(X, labels))
+            counts = pd.Series(labels).value_counts().sort_index()
+            sorted_sizes = sorted(counts.tolist(), reverse=True)
+            sse_drop_pct = (prev_sse - sse) / prev_sse * 100.0
+            prev_sse = sse
+
+            models[(pipe_name, k)] = km
+            labels_store[(pipe_name, k)] = labels
+            records.append(
+                {
+                    "pipeline": pipe_name,
+                    "k": k,
+                    "sse": round(sse, 2),
+                    "sse_drop_pct_vs_prev_k": round(sse_drop_pct, 2),
+                    "silhouette": round(sil, 4),
+                    "davies_bouldin": round(db, 4),
+                    "min_cluster_size": int(counts.min()),
+                    "max_cluster_size": int(counts.max()),
+                    "cluster_sizes_desc": ", ".join(str(s) for s in sorted_sizes),
+                    "n_iter": int(km.n_iter_),
+                }
+            )
+
+    return pd.DataFrame(records), models, labels_store
