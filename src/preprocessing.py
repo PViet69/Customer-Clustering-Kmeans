@@ -171,3 +171,102 @@ def plot_scaled_boxplots(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def export_preprocessed_data(
+    X_scaled: pd.DataFrame,
+    metadata: pd.DataFrame,
+    scaler: StandardScaler,
+    out_dir: Path,
+) -> dict[str, object]:
+    """Save scaled features, context CSV, and preprocessing metadata JSON, then verify."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    scaled_path = out_dir / "spending_log1p_scaled.csv"
+    context_path = out_dir / "customer_context.csv"
+    meta_path = out_dir / "preprocessing_metadata.json"
+
+    X_scaled.to_csv(scaled_path, index_label="row_id", float_format="%.15g")
+    metadata.to_csv(context_path, index_label="row_id")
+
+    preprocessing_metadata: dict[str, object] = {
+        "source_file": str(RAW_DATA_RELPATH),
+        "source_url": SOURCE_URL,
+        "rows": len(X_scaled),
+        "features": SPENDING,
+        "context_columns": CONTEXT,
+        "row_id": "Original zero-based CSV row position; exclude from model input",
+        "transform_order": ["numpy.log1p", "sklearn.preprocessing.StandardScaler"],
+        "fit_scope": "All 440 observations for descriptive clustering",
+        "rows_removed": 0,
+        "scaler": {
+            "mean": scaler.mean_.tolist(),
+            "scale": scaler.scale_.tolist(),
+            "var": scaler.var_.tolist(),
+            "n_samples_seen": int(scaler.n_samples_seen_),
+        },
+        "versions": get_library_versions(),
+    }
+    meta_path.write_text(
+        json.dumps(preprocessing_metadata, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    saved = pd.read_csv(scaled_path, index_col="row_id")
+    saved_context = pd.read_csv(context_path, index_col="row_id")
+    assert list(saved.columns) == SPENDING
+    np.testing.assert_allclose(
+        saved.to_numpy(), X_scaled.to_numpy(), atol=1e-12, rtol=1e-12
+    )
+    assert saved.index.equals(saved_context.index)
+    np.testing.assert_array_equal(saved_context.to_numpy(), metadata.to_numpy())
+    return preprocessing_metadata
+
+
+def run_preprocessing(root: Path | None = None, save_figures: bool = True) -> dict[str, object]:
+    """Execute the full preprocessing pipeline from raw CSV to processed outputs."""
+    project_root = resolve_project_root() if root is None else Path(root)
+    data_path = project_root / RAW_DATA_RELPATH
+    out_dir = project_root / PROCESSED_DIR_RELPATH
+    fig_dir = project_root / "docs/images/preprocessing"
+
+    df = load_wholesale_data(data_path)
+    validate_raw_dataset(df)
+    X_raw, metadata = split_features_context(df)
+    X_log, X_scaled, scaler = apply_log1p_standard_scaler(X_raw)
+    distribution_comparison, scaling_summary = summarize_distributions(
+        X_raw, X_log, X_scaled
+    )
+    validate_scaled_features(df, X_raw, metadata, X_log, X_scaled, scaler)
+
+    if save_figures:
+        for fig in (
+            plot_histograms_before_after(
+                X_raw, X_log, fig_dir / "histograms_before_after.png"
+            ),
+            plot_skewness_comparison(
+                distribution_comparison, fig_dir / "skewness_before_after.png"
+            ),
+            plot_scaled_boxplots(X_scaled, fig_dir / "boxplot_scaled.png"),
+        ):
+            plt.close(fig)
+
+    preprocessing_metadata = export_preprocessed_data(
+        X_scaled, metadata, scaler, out_dir
+    )
+    return {
+        "X_raw": X_raw,
+        "metadata": metadata,
+        "X_log": X_log,
+        "X_scaled": X_scaled,
+        "scaler": scaler,
+        "distribution_comparison": distribution_comparison,
+        "scaling_summary": scaling_summary,
+        "preprocessing_metadata": preprocessing_metadata,
+    }
+
+
+if __name__ == "__main__":
+    run_preprocessing()
+    print("Preprocessing completed: data/processed/ and docs/images/preprocessing/ updated.")
