@@ -1,10 +1,9 @@
 # Cơ sở lý thuyết K-Means và ví dụ minh họa Centroid Update
 
-Tài liệu này trình bày phần cơ sở lý thuyết và ví dụ tính tay bằng tiếng Việt phục vụ Chương 2 của báo cáo đề tài *Phân khúc khách hàng bán buôn theo mức chi tiêu bằng thuật toán K-Means*. Các thuật ngữ chuyên ngành tiếng Anh được giữ nguyên và sử dụng nhất quán xuyên suốt tài liệu.
 
 ## 1. Tổng quan thuật toán K-Means
 
-**K-Means** là một thuật toán học không giám sát (unsupervised learning) thuộc nhóm phân cụm phân hoạch (partitional clustering). Cho tập dữ liệu gồm $n$ quan sát $x_1, x_2, \dots, x_n \in \mathbb{R}^p$ (trong đề tài này $n = 440$ khách hàng và $p = 6$ biến chi tiêu) và một số cụm $k$ xác định trước ($1 \le k \le n$), K-Means chia tập dữ liệu thành $k$ cụm rời nhau $C_1, C_2, \dots, C_k$.
+**K-Means** là một thuật toán học không giám sát (unsupervised learning) thuộc nhóm phân cụm phân hoạch. Cho tập dữ liệu gồm $n$ quan sát $x_1, x_2, \dots, x_n \in \mathbb{R}^p$ (trong đề tài này $n = 440$ khách hàng và $p = 6$ biến chi tiêu) và một số cụm $k$ xác định trước ($1 \le k \le n$), K-Means chia tập dữ liệu thành $k$ cụm rời nhau $C_1, C_2, \dots, C_k$.
 
 Mỗi cụm $C_j$ được đại diện bởi một tâm cụm (**Centroid**) $\mu_j \in \mathbb{R}^p$, là vector trung bình cộng của tất cả các điểm dữ liệu thuộc cụm đó:
 
@@ -38,9 +37,9 @@ Một số tính chất quan trọng của SSE:
 
 ### 3.1 Centroid Initialization
 
-Thuật toán Lloyd cho K-Means là phương pháp tối ưu lặp cục bộ, nên kết quả cuối cùng phụ thuộc vào vị trí các Centroid khởi tạo ban đầu (**Centroid Initialization**):
+Thuật toán Lloyd cho K-Means hoạt động theo cơ chế **local iterative optimization** (chỉ giảm dần SSE từng bước và có thể dừng ở **local minimum** thay vì **global minimum**), nên kết quả cuối cùng phụ thuộc vào vị trí các Centroid khởi tạo ban đầu (**Centroid Initialization**):
 
-- **Khởi tạo ngẫu nhiên (Random Initialization):** chọn ngẫu nhiên $k$ điểm trong tập dữ liệu làm Centroid ban đầu. Cách này đơn giản nhưng dễ rơi vào cực tiểu cục bộ kém nếu các Centroid khởi tạo nằm quá gần nhau.
+- **Khởi tạo ngẫu nhiên (Random Initialization):** chọn ngẫu nhiên $k$ điểm trong tập dữ liệu làm Centroid ban đầu. Cách này đơn giản nhưng dễ rơi vào **local minimum** kém nếu các Centroid khởi tạo nằm quá gần nhau.
 - **Khởi tạo `k-means++`:** chọn Centroid đầu tiên ngẫu nhiên, sau đó chọn dần các Centroid tiếp theo với xác suất tỷ lệ thuận với bình phương khoảng cách đến Centroid gần nhất đã chọn. Cách này giúp các Centroid ban đầu trải đều hơn, cải thiện chất lượng nghiệm và rút ngắn số vòng lặp hội tụ.
 - **Lặp nhiều lần khởi tạo (`n_init`) và cố định hạt giống (`random_state`):** để giảm rủi ro phụ thuộc vào một lần khởi tạo duy nhất, thuật toán thường chạy độc lập `n_init` lần với các hạt giống khác nhau và giữ lại nghiệm có SSE nhỏ nhất. Cố định `random_state` bảo đảm kết quả có thể tái lập chính xác khi chạy lại mã nguồn.
 
