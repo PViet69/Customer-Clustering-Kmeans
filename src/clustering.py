@@ -341,3 +341,70 @@ def plot_cluster_sizes_comparison(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def fit_pca_2d(
+    X_log_std: pd.DataFrame,
+    selected_model: KMeans,
+    random_state: int = RANDOM_STATE,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Project 6D log1p-scaled features and centroids to 2D PCA for display only."""
+    pca = PCA(n_components=2, random_state=random_state)
+    coords = pca.fit_transform(X_log_std)
+    centroids_df = pd.DataFrame(
+        selected_model.cluster_centers_, columns=X_log_std.columns
+    )
+    centroids_2d = pca.transform(centroids_df)
+    evr = pca.explained_variance_ratio_
+    return coords, centroids_2d, evr
+
+
+def plot_pca_2d(
+    coords: np.ndarray,
+    centroids_2d: np.ndarray,
+    selected_labels: np.ndarray,
+    evr: np.ndarray,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot 2D PCA projection of the selected k=2 K-Means clusters and centroids."""
+    sns.set_theme(style="whitegrid")
+    fig, ax = plt.subplots(figsize=(8.8, 5.4), constrained_layout=True)
+    cluster_colors = {0: "#35758A", 1: "#C86D51"}
+    for cl in sorted(np.unique(selected_labels)):
+        mask = selected_labels == cl
+        ax.scatter(
+            coords[mask, 0],
+            coords[mask, 1],
+            s=42,
+            alpha=0.78,
+            color=cluster_colors[int(cl)],
+            edgecolor="white",
+            linewidth=0.5,
+            label=f"Cụm {cl} (n = {mask.sum()})",
+        )
+    ax.scatter(
+        centroids_2d[:, 0],
+        centroids_2d[:, 1],
+        marker="X",
+        s=240,
+        color="#1F2933",
+        edgecolor="white",
+        linewidth=1.4,
+        zorder=6,
+        label="Centroid (chiếu PCA 2D)",
+    )
+
+    ax.set_title(
+        f"Trực quan hóa PCA 2D — {SELECTED_PIPELINE} (k = {SELECTED_K})\n"
+        f"Tổng phương sai giải thích: {evr.sum() * 100:.1f}% (PCA chỉ phục vụ hiển thị)",
+        fontsize=11.5,
+        fontweight="bold",
+    )
+    ax.set_xlabel(f"PC1 ({evr[0] * 100:.1f}% phương sai)")
+    ax.set_ylabel(f"PC2 ({evr[1] * 100:.1f}% phương sai)")
+    ax.legend(loc="best", framealpha=0.95)
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
