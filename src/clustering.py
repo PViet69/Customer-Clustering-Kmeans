@@ -269,3 +269,75 @@ def plot_silhouette_comparison(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def plot_cluster_sizes_comparison(
+    metrics_df: pd.DataFrame,
+    labels_store: dict[tuple[str, int], np.ndarray],
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot stacked cluster size distributions across k=2..6 for both pipelines."""
+    sns.set_theme(style="whitegrid")
+    fig, axes = plt.subplots(
+        1, 2, figsize=(12.5, 4.8), constrained_layout=True, sharey=True
+    )
+    bar_colors = ["#35758A", "#578C65", "#D9A441", "#C86D51", "#7D6B91", "#9E9E9E"]
+
+    for ax, pipe_name in zip(axes, ["StandardScaler", "log1p -> StandardScaler"]):
+        sub = metrics_df[metrics_df["pipeline"] == pipe_name]
+        bottoms = np.zeros(len(K_VALUES))
+        for rank in range(max(K_VALUES)):
+            vals = []
+            for k in K_VALUES:
+                sizes = sorted(
+                    pd.Series(labels_store[(pipe_name, k)]).value_counts().tolist(),
+                    reverse=True,
+                )
+                vals.append(sizes[rank] if rank < len(sizes) else 0)
+            vals_arr = np.array(vals)
+            ax.bar(
+                K_VALUES,
+                vals_arr,
+                bottom=bottoms,
+                width=0.58,
+                color=bar_colors[rank],
+                edgecolor="white",
+                linewidth=0.8,
+                label=f"Cụm lớn thứ {rank + 1}",
+            )
+            for x_pos, v, b in zip(K_VALUES, vals_arr, bottoms):
+                if v >= 22:
+                    ax.text(
+                        x_pos,
+                        b + v / 2,
+                        str(v),
+                        ha="center",
+                        va="center",
+                        color="white",
+                        fontsize=8.5,
+                        fontweight="bold",
+                    )
+            bottoms += vals_arr
+        for _, row in sub.iterrows():
+            ax.text(
+                row["k"],
+                448,
+                f"min={row['min_cluster_size']}",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+                color="#333333",
+                fontweight="bold",
+            )
+        ax.set_title(f"Kích thước các cụm — {pipe_name}", fontsize=11.5, fontweight="bold")
+        ax.set_xlabel("Số cụm (k)")
+        ax.set_xticks(K_VALUES)
+        ax.set_ylim(0, 485)
+
+    axes[0].set_ylabel("Số khách hàng (tổng = 440)")
+    axes[1].legend(loc="upper right", bbox_to_anchor=(1.32, 1.0), fontsize=8.5)
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
