@@ -121,3 +121,53 @@ def plot_histograms_before_after(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def plot_skewness_comparison(
+    distribution_comparison: pd.DataFrame,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot bar chart comparing feature skewness before and after log1p."""
+    sns.set_theme(style="whitegrid", context="notebook")
+    plt.rcParams.update({"figure.dpi": 110, "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(10, 5), constrained_layout=True)
+    distribution_comparison[["skew_raw", "skew_log1p"]].plot.bar(
+        ax=ax,
+        color=["#35758A", "#578C65"],
+        rot=30,
+    )
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.set(
+        title="Độ lệch trước và sau log1p",
+        xlabel="Biến chi tiêu",
+        ylabel="Skewness",
+    )
+    handles, _ = ax.get_legend_handles_labels()
+    ax.legend(handles, ["Gốc", "Log1p"])
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
+
+
+def plot_scaled_boxplots(
+    X_scaled: pd.DataFrame,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot boxplots of the six features after log1p and StandardScaler."""
+    sns.set_theme(style="whitegrid", context="notebook")
+    plt.rcParams.update({"figure.dpi": 110, "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(11, 5), constrained_layout=True)
+    sns.boxplot(data=X_scaled, color="#A5C8D1", ax=ax)
+    ax.set(
+        title="Sáu biến sau log1p và StandardScaler",
+        xlabel="Biến chi tiêu",
+        ylabel="Giá trị chuẩn hóa",
+    )
+    ax.tick_params(axis="x", rotation=25)
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
