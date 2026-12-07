@@ -205,3 +205,67 @@ def plot_elbow_comparison(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def plot_silhouette_comparison(
+    metrics_df: pd.DataFrame,
+    save_path: Path | None = None,
+) -> plt.Figure:
+    """Plot Silhouette Score across k=2..6 for both pipelines and highlight k=2."""
+    sns.set_theme(style="whitegrid")
+    fig, ax = plt.subplots(figsize=(9.5, 5.0), constrained_layout=True)
+
+    for pipe_name in ["StandardScaler", "log1p -> StandardScaler"]:
+        sub = metrics_df[metrics_df["pipeline"] == pipe_name]
+        ax.plot(
+            sub["k"],
+            sub["silhouette"],
+            marker="o",
+            linewidth=2.2,
+            markersize=8,
+            color=PIPELINE_PALETTE[pipe_name],
+            label=pipe_name,
+        )
+        for _, row in sub.iterrows():
+            dy = 9 if pipe_name == "StandardScaler" else -15
+            ax.annotate(
+                f"{row['silhouette']:.4f}",
+                (row["k"], row["silhouette"]),
+                textcoords="offset points",
+                xytext=(0, dy),
+                ha="center",
+                fontsize=9,
+                color=PIPELINE_PALETTE[pipe_name],
+                fontweight="bold",
+            )
+
+    sel_row = metrics_df[
+        (metrics_df["pipeline"] == SELECTED_PIPELINE)
+        & (metrics_df["k"] == SELECTED_K)
+    ].iloc[0]
+    ax.scatter(
+        [SELECTED_K],
+        [sel_row["silhouette"]],
+        s=180,
+        facecolors="none",
+        edgecolors="#1D4E5F",
+        linewidths=2.2,
+        zorder=6,
+        label=f"Phương án chọn: log1p → StandardScaler (k = {SELECTED_K})",
+    )
+
+    ax.set_title(
+        "Silhouette Score theo k (tính trong không gian feature của từng phương án)",
+        fontsize=11.5,
+        fontweight="bold",
+    )
+    ax.set_xlabel("Số cụm (k)")
+    ax.set_ylabel("Silhouette Score trung bình")
+    ax.set_xticks(K_VALUES)
+    ax.set_ylim(0.10, 0.66)
+    ax.legend(loc="upper right", framealpha=0.95)
+    if save_path is not None:
+        save_path = Path(save_path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
