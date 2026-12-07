@@ -408,3 +408,127 @@ def plot_pca_2d(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
     return fig
+
+
+def export_clustering_outputs(
+    df_index: pd.Index,
+    X_log_std: pd.DataFrame,
+    selected_model: KMeans,
+    selected_labels: np.ndarray,
+    metrics_df: pd.DataFrame,
+    evr: np.ndarray,
+    stability_rows: list[dict[str, object]],
+    out_dir: Path,
+) -> tuple[pd.DataFrame, dict[str, object]]:
+    """Validate and export cluster labels, metrics table, and clustering metadata."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    cluster_labels_df = pd.DataFrame(
+        {
+            "row_id": df_index,
+            "cluster": selected_labels.astype(int),
+        }
+    )
+    assert len(cluster_labels_df) == 440
+    assert cluster_labels_df["row_id"].equals(pd.Series(range(440)))
+    assert set(cluster_labels_df["cluster"].unique()) == set(range(SELECTED_K))
+    assert not cluster_labels_df.isna().any().any()
+
+    labels_path = out_dir / "cluster_labels.csv"
+    metrics_path = out_dir / "clustering_metrics_k2_to_k6.csv"
+    meta_path = out_dir / "clustering_metadata.json"
+
+    cluster_labels_df.to_csv(labels_path, index=False)
+    metrics_df.to_csv(metrics_path, index=False)
+
+    clustering_metadata: dict[str, object] = {
+        "source_file": str(RAW_DATA_RELPATH),
+        "rows": int(len(df_index)),
+        "features_used": SPENDING,
+        "excluded_context_columns": CONTEXT,
+        "k_tested": K_VALUES,
+        "kmeans_params": {
+            "init": INIT_METHOD,
+            "n_init": N_INIT,
+            "random_state": RANDOM_STATE,
+        },
+        "selected_pipeline": SELECTED_PIPELINE,
+        "selected_k": SELECTED_K,
+        "selected_sse": float(selected_model.inertia_),
+        "selected_silhouette": float(silhouette_score(X_log_std, selected_labels)),
+        "selected_davies_bouldin": float(davies_bouldin_score(X_log_std, selected_labels)),
+        "selected_cluster_counts": {
+            str(int(k)): int(v)
+            for k, v in pd.Series(selected_labels).value_counts().sort_index().items()
+        },
+        "pca_2d_explained_variance_ratio": [float(v) for v in evr],
+        "stability_seeds": STABILITY_SEEDS,
+        "stability_summary": stability_rows,
+        "versions": get_library_versions(),
+    }
+    meta_path.write_text(
+        json.dumps(clustering_metadata, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+    reloaded_labels = pd.read_csv(labels_path)
+    assert reloaded_labels.equals(cluster_labels_df)
+    return cluster_labels_df, clustering_metadata
+
+
+def run_clustering(root: Path | None = None, save_figures: bool = True) -> dict[str, object]:
+    """Execute the full K-Means experiment suite from raw CSV to saved artifacts."""
+    project_root = resolve_project_root() if root is None else Path(root)
+    data_path = project_root / RAW_DATA_RELPATH
+    out_dir = project_root / PROCESSED_DIR_RELPATH
+    fig_dir = project_root / "docs/images/clustering"
+
+    df = load_wholesale_data(data_path)
+    validate_raw_dataset(df)
+    X_raw, _ = split_features_context(df)
+    pipelines = build_preprocessing_spaces(X_raw, processed_dir=out_dir)
+
+    metrics_df, models, labels_store = run_kmeans_grid(pipelines)
+    X_log_std = pipelines[SELECTED_PIPELINE]
+    stability_df, stability_rows = evaluate_seed_stability(X_log_std)
+
+    selected_model = models[(SELECTED_PIPELINE, SELECTED_K)]
+    selected_labels = labels_store[(SELECTED_PIPELINE, SELECTED_K)]
+    coords, centroids_2d, evr = fit_pca_2d(X_log_std, selected_model)
+
+    if save_figures:
+        for fig in (
+            plot_elbow_comparison(metrics_df, fig_dir / "elbow_sse_comparison.png"),
+            plot_silhouette_comparison(metrics_df, fig_dir / "silhouette_comparison.png"),
+            plot_cluster_sizes_comparison(
+                metrics_df, labels_store, fig_dir / "cluster_sizes_comparison.png"
+            ),
+            plot_pca_2d(
+                coords, centroids_2d, selected_labels, evr, fig_dir / "pca_2d_selected_k.png"
+            ),
+        ):
+            plt.close(fig)
+
+    cluster_labels_df, clustering_metadata = export_clustering_outputs(
+        df.index,
+        X_log_std,
+        selected_model,
+        selected_labels,
+        metrics_df,
+        evr,
+        stability_rows,
+        out_dir,
+    )
+    return {
+        "metrics_df": metrics_df,
+        "stability_df": stability_df,
+        "cluster_labels_df": cluster_labels_df,
+        "clustering_metadata": clustering_metadata,
+        "evr": evr,
+    }
+
+
+if __name__ == "__main__":
+    run_clustering()
+    print("Clustering completed: data/processed/ and docs/images/clustering/ updated.")
