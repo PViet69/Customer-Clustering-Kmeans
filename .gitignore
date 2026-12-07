@@ -5,3 +5,6 @@ docs/words
 *.swo
 .ipynb_checkpoints/
 .agents/
+.DS_Store
+__pycache__/
+*.py[cod]
