@@ -1,7 +1,5 @@
 # Nhận xét tiền xử lý dữ liệu khách hàng bán buôn
 
-Mã tính toán, bảng kết quả và biểu đồ nằm trong [src/preprocessing.py](../src/preprocessing.py) và notebook trình bày [notebooks/preprocessing.ipynb](../notebooks/preprocessing.ipynb). Notebook chạy độc lập từ CSV gốc, không phụ thuộc trạng thái của notebook EDA. Cell đầu dành cho import và khai báo; các nhận xét được tập hợp trong tài liệu này.
-
 ## 1. Dữ liệu và mục tiêu xử lý
 
 Đầu vào gồm 440 khách hàng với sáu khoản chi tiêu Fresh, Milk, Grocery, Frozen, Detergents_Paper và Delicassen. Sáu biến có cùng đơn vị tiền tệ nhưng khác nhau về độ phân tán. EDA cho thấy cả sáu phân phối đều lệch phải, với một số khoản chi rất lớn.
@@ -47,7 +45,7 @@ StandardScaler là phép dịch chuyển và đổi tỷ lệ tuyến tính vớ
 
 ![Boxplot sau log1p và StandardScaler](images/preprocessing/boxplot_scaled.png)
 
-*Hình 3. Sáu biến cùng nằm trên thang chuẩn hóa. Giá trị âm biểu thị mức thấp hơn trung bình trên thang log, không phải chi tiêu âm.*
+*Hình 3. Sáu biến cùng nằm trên thang chuẩn hóa. Giá trị âm biểu thị mức thấp hơn trung bình trên thang log.*
 
 Bộ chuẩn hóa được fit trên toàn bộ 440 quan sát vì mục tiêu là phân cụm mô tả mẫu hiện có. Với khách hàng mới, cần dùng đúng sáu cột theo thứ tự đã lưu, áp dụng log1p rồi dùng lại mean và scale đã fit; không fit lại riêng cho từng khách. Nếu thiết kế đánh giá trên tập giữ lại, chỉ fit các tham số trên tập huấn luyện.
 
@@ -74,10 +72,3 @@ CSV có thêm `row_id` làm chỉ số để ghép lại thông tin khách hàng
 X = pd.read_csv(OUT_DIR / "spending_log1p_scaled.csv", index_col="row_id")[SPENDING]
 ```
 
-Thứ tự sáu cột: Fresh, Milk, Grocery, Frozen, Detergents_Paper, Delicassen. Giá trị trong file kết quả là số thực không có đơn vị tiền tệ; khi mô tả cụm cần quay lại các khoản chi gốc. Đảo phép biến đổi của tâm cụm không cho ra trung bình số tiền gốc của cụm.
-
-## 6. Kiểm tra tính nhất quán
-
-Notebook kiểm tra đủ 440 dòng và sáu đặc trưng, không có giá trị thiếu hoặc vô hạn trong kết quả; chỉ số dòng đồng nhất với Channel/Region; trung bình sau chuẩn hóa gần 0 và độ lệch chuẩn bằng 1 theo ddof=0. Phép đảo chuẩn hóa rồi `expm1` khôi phục các giá trị chi tiêu gốc trong giới hạn sai số số thực.
-
-Các file CSV kết quả được đọc lại để đối chiếu với dữ liệu trong bộ nhớ nhằm xác nhận tính nhất quán của dữ liệu xuất.
