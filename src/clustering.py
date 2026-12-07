@@ -125,3 +125,38 @@ def run_kmeans_grid(
             )
 
     return pd.DataFrame(records), models, labels_store
+
+
+def evaluate_seed_stability(
+    X_log_std: pd.DataFrame,
+    k_candidates: tuple[int, ...] = (2, 3, 4),
+    seeds: list[int] = STABILITY_SEEDS,
+    init: str = INIT_METHOD,
+    n_init: int = N_INIT,
+) -> tuple[pd.DataFrame, list[dict[str, object]]]:
+    """Evaluate pairwise ARI and Silhouette consistency across multiple random seeds."""
+    stability_rows: list[dict[str, object]] = []
+    for k in k_candidates:
+        run_labels: list[np.ndarray] = []
+        run_sils: list[float] = []
+        for seed in seeds:
+            km = KMeans(n_clusters=k, init=init, n_init=n_init, random_state=seed)
+            lbl = km.fit_predict(X_log_std)
+            run_labels.append(lbl)
+            run_sils.append(float(silhouette_score(X_log_std, lbl)))
+        aris = [
+            adjusted_rand_score(run_labels[i], run_labels[j])
+            for i in range(len(seeds))
+            for j in range(i + 1, len(seeds))
+        ]
+        stability_rows.append(
+            {
+                "k": k,
+                "silhouette_min": round(float(np.min(run_sils)), 4),
+                "silhouette_max": round(float(np.max(run_sils)), 4),
+                "ari_min": round(float(np.min(aris)), 4),
+                "ari_median": round(float(np.median(aris)), 4),
+                "ari_mean": round(float(np.mean(aris)), 4),
+            }
+        )
+    return pd.DataFrame(stability_rows), stability_rows
