@@ -3,7 +3,7 @@
 
 ## 1. Tổng quan thuật toán K-Means
 
-**K-Means** là một thuật toán học không giám sát (unsupervised learning) thuộc nhóm phân cụm phân hoạch. Cho tập dữ liệu gồm $n$ quan sát $x_1, x_2, \dots, x_n \in \mathbb{R}^p$ (trong đề tài này $n = 440$ khách hàng và $p = 6$ biến chi tiêu) và một số cụm $k$ xác định trước ($1 \le k \le n$), K-Means chia tập dữ liệu thành $k$ cụm rời nhau $C_1, C_2, \dots, C_k$.
+**K-Means** là một thuật toán học không giám sát (unsupervised learning) thuộc nhóm phân cụm phân hoạch. Cho tập dữ liệu gồm $n$ quan sát $x_1, x_2, \dots, x_n \in \mathbb{R}^p$ (với $p$ đặc trưng số) và một số cụm $k$ xác định trước ($1 \le k \le n$), K-Means chia tập dữ liệu thành $k$ cụm rời nhau $C_1, C_2, \dots, C_k$.
 
 Mỗi cụm $C_j$ được đại diện bởi một tâm cụm (**Centroid**) $\mu_j \in \mathbb{R}^p$, là vector trung bình cộng của tất cả các điểm dữ liệu thuộc cụm đó:
 
@@ -19,7 +19,7 @@ Trong K-Means chuẩn, độ tương đồng giữa hai điểm dữ liệu $x =
 
 $$d(x, y) = \sqrt{\sum_{m=1}^{p} (x_m - y_m)^2} = \|x - y\|_2$$
 
-Khoảng cách càng nhỏ nghĩa là hai hồ sơ chi tiêu càng gần nhau trong không gian đặc trưng đang xét. Vì công thức lấy bình phương hiệu trên từng chiều rồi cộng lại, mọi chiều đặc trưng đều đóng góp trực tiếp vào tổng khoảng cách theo đúng thang độ lớn của chiều đó.
+Khoảng cách càng nhỏ nghĩa là hai điểm dữ liệu càng tương đồng nhau trong không gian đặc trưng đang xét. Vì công thức lấy bình phương hiệu trên từng chiều rồi cộng lại, mọi chiều đặc trưng đều đóng góp trực tiếp vào tổng khoảng cách theo đúng thang độ lớn của chiều đó.
 
 ### 2.2 Sum of Squared Errors (SSE)
 
@@ -31,7 +31,7 @@ Một số tính chất quan trọng của SSE:
 
 - SSE luôn không âm; giá trị nhỏ hơn cho thấy các điểm nằm gọn hơn quanh Centroid trong **cùng một không gian đặc trưng** và tại **cùng một giá trị $k$**.
 - Khi tăng số cụm $k$, SSE giảm đơn điệu (về lý thuyết $\text{SSE} = 0$ khi $k = n$, mỗi điểm là một cụm riêng). Do đó không thể chọn $k$ chỉ bằng cách tìm giá trị SSE nhỏ nhất.
-- Không được so sánh trực tiếp trị số SSE giữa hai không gian tiền xử lý khác nhau (ví dụ `StandardScaler` trên dữ liệu gốc so với `log1p → StandardScaler`), vì thang đo và hình học không gian của hai tập đầu vào khác nhau.
+- Không được so sánh trực tiếp trị số SSE giữa hai không gian đặc trưng khác nhau (ví dụ trước và sau các phép biến đổi phi tuyến hoặc đổi thang đo), vì thang đo và hình học không gian của hai tập đầu vào khác nhau.
 
 ## 3. Cách hoạt động của thuật toán K-Means
 
@@ -128,30 +128,30 @@ SSE giảm từ $8$ xuống $4$ sau một bước Centroid Update. Nếu tiếp 
 
 ## 5. Standardization và vai trò trong K-Means
 
-Vì K-Means sử dụng Euclidean Distance, một feature có khoảng giá trị hoặc độ lệch chuẩn lớn hơn nhiều so với các feature khác sẽ đóng góp phần lớn vào bình phương khoảng cách, làm lu mờ thông tin từ các feature có độ biến thiên nhỏ hơn. Trong bộ dữ liệu Wholesale Customers, mặc dù sáu khoản chi cùng đơn vị tiền tệ (`m.u.`), biến `Fresh` có độ phân tán và giá trị cực đại lớn hơn nhiều lần so với `Delicassen`.
+Vì K-Means sử dụng Euclidean Distance, một feature có khoảng giá trị hoặc độ lệch chuẩn lớn hơn nhiều so với các feature khác sẽ đóng góp phần lớn vào bình phương khoảng cách, làm lu mờ thông tin từ các feature có độ biến thiên nhỏ hơn.
 
 **Standardization** (thực hiện bằng `StandardScaler` trong scikit-learn) đưa từng feature $x_m$ về trung bình bằng $0$ và độ lệch chuẩn bằng $1$:
 
 $$z_{im} = \frac{x_{im} - \bar{x}_m}{s_m}$$
 
-trong đó $\bar{x}_m$ là trung bình mẫu và $s_m = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(x_{im} - \bar{x}_m)^2}$ là độ lệch chuẩn (`ddof=0`). Sau Standardization, sáu biến chi tiêu có đóng góp thang đo cân bằng hơn khi tính Euclidean Distance. Tuy nhiên, phép biến đổi tuyến tính này **không làm thay đổi hình dạng phân phối hay skewness** của dữ liệu.
+trong đó $\bar{x}_m$ là trung bình mẫu và $s_m = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(x_{im} - \bar{x}_m)^2}$ là độ lệch chuẩn (`ddof=0`). Sau Standardization, các feature có đóng góp thang đo cân bằng hơn khi tính Euclidean Distance. Tuy nhiên, phép biến đổi tuyến tính này **không làm thay đổi hình dạng phân phối hay skewness** của dữ liệu.
 
 ## 6. Ảnh hưởng của dữ liệu lệch (Skewed Data) và Outliers đến K-Means
 
 K-Means nhạy cảm đáng kể với phân phối lệch mạnh (right-skewed distribution) và các giá trị ngoại lệ (outliers) vì hai lý do:
 
-1. **Tác động lên Centroid:** Centroid là trung bình cộng, nên chỉ một vài khách hàng có mức chi tiêu rất cao ở phần đuôi phải có thể kéo mạnh vị trí Centroid lệch xa phần đông khách hàng.
-2. **Tác động lên Euclidean Distance và cấu trúc cụm:** Vì SSE dùng bình phương khoảng cách, các điểm rất xa phần trung tâm tạo ra sai số bình phương cực lớn. Để giảm nhanh SSE, K-Means thường tách riêng một vài khách hàng chi tiêu cực lớn thành các cụm siêu nhỏ (chỉ gồm vài khách hàng), trong khi gộp phần lớn khách hàng còn lại vào một hoặc hai cụm lớn khó phân tách hành vi.
+1. **Tác động lên Centroid:** Centroid là trung bình cộng, nên chỉ một vài quan sát có giá trị rất lớn ở phần đuôi phân phối có thể kéo mạnh vị trí Centroid lệch xa phần đông dữ liệu.
+2. **Tác động lên Euclidean Distance và cấu trúc cụm:** Vì SSE dùng bình phương khoảng cách, các điểm nằm rất xa vùng trung tâm tạo ra sai số bình phương cực lớn. Để giảm nhanh SSE, K-Means thường tách riêng một vài điểm ngoại lệ thành các cụm rất nhỏ, trong khi gộp phần lớn các điểm còn lại vào một hoặc vài cụm lớn.
 
-Phép biến đổi **`log1p`** ($y = \ln(1 + x)$) áp dụng trước `StandardScaler` giúp nén khoảng cách ở phần đuôi chi tiêu rất cao, giảm độ lệch phải của các biến và chuyển trọng tâm của Euclidean Distance từ chênh lệch tiền tuyệt đối sang khác biệt theo tỷ lệ tương đối. Khi đánh giá thực nghiệm, cần đối chiếu cả hai phương án (`StandardScaler` trực tiếp và `log1p → StandardScaler`) để quan sát rõ tác động thực tế lên cấu trúc cụm và các chỉ số đánh giá.
+Với dữ liệu không âm và lệch phải mạnh, phép biến đổi **`log1p`** ($y = \ln(1 + x)$) thường được áp dụng trước Standardization để nén phần đuôi giá trị lớn, giảm độ lệch phải và chuyển trọng tâm của khoảng cách từ chênh lệch tuyệt đối sang khác biệt theo tỷ lệ tương đối.
 
 ## 7. Các tiêu chí đánh giá và lựa chọn số cụm $k$
 
-Do phân cụm là học không giám sát và không có nhãn chuẩn để đo độ chính xác, việc lựa chọn $k$ cần kết hợp nhiều chỉ số định lượng cùng khả năng diễn giải thực tế của các cụm.
+Do phân cụm là học không giám sát và không có nhãn chuẩn để đo độ chính xác, việc lựa chọn $k$ cần kết hợp nhiều chỉ số định lượng cùng khả năng diễn giải của các cụm.
 
 ### 7.1 Elbow Method
 
-**Elbow Method** (phương pháp khuỷu tay) vẽ đồ thị SSE theo số cụm $k$ (trong đề tài này khảo sát $k = 2, 3, 4, 5, 6$). Khi $k$ tăng, SSE luôn giảm; điểm "khuỷu tay" là giá trị $k$ mà từ đó trở đi tốc độ giảm của SSE chậm lại rõ rệt, cho thấy việc thêm cụm mới mang lại ít cải thiện về độ gọn nội cụm.
+**Elbow Method** (phương pháp khuỷu tay) vẽ đồ thị SSE theo số cụm $k$. Khi $k$ tăng, SSE luôn giảm; điểm "khuỷu tay" là giá trị $k$ mà từ đó trở đi tốc độ giảm của SSE chậm lại rõ rệt, cho thấy việc thêm cụm mới mang lại ít cải thiện về độ gọn nội cụm.
 
 Hạn chế của Elbow Method là tính chủ quan: trên nhiều bộ dữ liệu thực tế, đường cong SSE giảm mượt mà không có điểm gãy thật sự rõ nét. Vì vậy Elbow Method cần được sử dụng kết hợp với **Silhouette Score** và kiểm tra kích thước cụm.
 
@@ -171,8 +171,6 @@ Với mỗi điểm dữ liệu $x_i$ thuộc cụm $C_I$, **Silhouette Coeffici
 - Gần $+1$: các điểm nằm gọn trong cụm của mình và tách xa các cụm khác.
 - Gần $0$: các điểm nằm gần ranh giới giữa hai cụm (các cụm chồng lấn).
 - Nhỏ hơn $0$: điểm có xu hướng gần tâm của cụm khác hơn cụm hiện tại (khả năng gán nhầm cụm).
-
-**Lưu ý diễn giải:** Silhouette Score được tính trực tiếp từ khoảng cách trong **không gian đặc trưng của từng phương án tiền xử lý**. Trong không gian dữ liệu gốc có phân phối lệch mạnh (`StandardScaler`), một vài điểm ngoại lệ nằm rất xa đám đông có thể đẩy Silhouette Score lên cao một cách giả tạo ngay cả khi phần lớn dữ liệu bị dồn chung vào một cụm. Do đó, không nên chỉ chọn phương án có Silhouette Score lớn hơn một cách máy móc mà phải xét song song kích thước các cụm, tính ổn định và khả năng diễn giải hồ sơ chi tiêu của từng nhóm.
 
 ## Tài liệu tham khảo
 
