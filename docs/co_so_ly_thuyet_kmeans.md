@@ -50,11 +50,23 @@ Mỗi bước Cluster Assignment và Centroid Update đều làm SSE không tăn
 
 ### 3.2 Ảnh hưởng của Centroid Initialization
 
-Vì quy trình trên hoạt động theo cơ chế **local iterative optimization** (chỉ giảm dần SSE từng bước và có thể dừng ở **local minimum** thay vì **global minimum**), kết quả cuối cùng phụ thuộc vào vị trí các Centroid khởi tạo ở Bước 1:
+Vì quy trình trên hoạt động theo cơ chế **local iterative optimization** (chỉ giảm dần SSE từng bước và dừng ngay khi không giảm thêm được nữa), K-Means chỉ bảo đảm hội tụ về một **local minimum** chứ không chắc đạt **global minimum**. Do đó, vị trí đặt các Centroid ban đầu ở Bước 1 (**Centroid Initialization**) ảnh hưởng trực tiếp đến cả chất lượng phân cụm lẫn tốc độ hội tụ:
 
-- **Khởi tạo ngẫu nhiên (Random Initialization):** chọn ngẫu nhiên $k$ điểm trong tập dữ liệu làm Centroid ban đầu. Cách này đơn giản nhưng dễ rơi vào **local minimum** kém nếu các Centroid khởi tạo nằm quá gần nhau.
-- **Khởi tạo `k-means++`:** chọn Centroid đầu tiên ngẫu nhiên, sau đó chọn dần các Centroid tiếp theo với xác suất tỷ lệ thuận với bình phương khoảng cách đến Centroid gần nhất đã chọn. Cách này giúp các Centroid ban đầu trải đều hơn, cải thiện chất lượng nghiệm và rút ngắn số vòng lặp hội tụ.
-- **Lặp nhiều lần khởi tạo (`n_init`) và cố định hạt giống (`random_state`):** để giảm rủi ro phụ thuộc vào một lần khởi tạo duy nhất, thuật toán thường chạy độc lập `n_init` lần với các hạt giống khác nhau và giữ lại nghiệm có SSE nhỏ nhất. Cố định `random_state` bảo đảm kết quả có thể tái lập chính xác khi chạy lại mã nguồn.
+- Nếu hai hoặc nhiều Centroid khởi tạo nằm quá gần nhau trong cùng một vùng dữ liệu, chúng có xu hướng "chia nhỏ" một nhóm tự nhiên trong khi gộp nhầm các nhóm tách biệt khác vào chung một cụm.
+- Nếu Centroid khởi tạo rơi vào điểm xa trung tâm hoặc vùng thưa, thuật toán dễ hội tụ về nghiệm có SSE cao hơn hoặc tạo ra cụm chứa rất ít điểm.
+
+Để kiểm soát vấn đề này, các chiến lược khởi tạo phổ biến gồm:
+
+1. **Khởi tạo ngẫu nhiên (Random Initialization):** chọn ngẫu nhiên đều $k$ điểm trong tập dữ liệu làm Centroid ban đầu. Cách này đơn giản và tính toán nhanh, nhưng kết quả biến động mạnh giữa các lần chạy và dễ rơi vào **local minimum** kém.
+2. **Khởi tạo `k-means++`:** chọn các Centroid ban đầu tách xa nhau hơn theo quy trình xác suất [4]:
+   - Chọn ngẫu nhiên đều một điểm dữ liệu làm Centroid đầu tiên $\mu_1^{(0)}$.
+   - Với mỗi điểm $x_i$, tính khoảng cách ngắn nhất $D(x_i)$ từ $x_i$ đến tập các Centroid đã chọn.
+   - Chọn Centroid tiếp theo trong tập dữ liệu với xác suất tỷ lệ thuận với bình phương khoảng cách $D(x_i)^2$:
+     $$P(x_i) = \frac{D(x_i)^2}{\sum_{m=1}^{n} D(x_m)^2}$$
+   - Lặp lại hai bước trên cho đến khi chọn đủ $k$ Centroid.
+
+   Nhờ trọng số $D(x_i)^2$, các điểm nằm càng xa những Centroid đã có thì càng có xác suất cao được chọn làm tâm mới. Cách khởi tạo này giúp các Centroid ban đầu phủ đều không gian dữ liệu hơn, giảm nguy cơ kẹt ở **local minimum** kém và thường rút ngắn số vòng lặp hội tụ.
+3. **Chạy nhiều lần khởi tạo (`n_init`) và cố định hạt giống (`random_state`):** ngay cả khi dùng `k-means++`, bước chọn tâm vẫn có yếu tố ngẫu nhiên. Vì vậy, thuật toán thường được chạy độc lập `n_init` lần với các tập Centroid khởi tạo khác nhau, rồi chọn nghiệm cho **SSE nhỏ nhất**. Song song đó, cố định `random_state` giúp chuỗi số ngẫu nhiên ở bước khởi tạo giống nhau giữa các lần chạy, bảo đảm tính tái lập (**reproducibility**).
 
 ## 4. Ví dụ minh họa một vòng Cluster Assignment và Centroid Update
 
@@ -177,3 +189,4 @@ Với mỗi điểm dữ liệu $x_i$ thuộc cụm $C_I$, **Silhouette Coeffici
 - [1] Scikit-learn. *Clustering — K-Means and clustering performance evaluation*. https://scikit-learn.org/stable/modules/clustering.html
 - [2] Scikit-learn. *StandardScaler*. https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html
 - [3] Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation and validation of cluster analysis. *Journal of Computational and Applied Mathematics*, 20, 53–65.
+- [4] Arthur, D., & Vassilvitskii, S. (2007). k-means++: The advantages of careful seeding. *Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms (SODA)*, 1027–1035.
