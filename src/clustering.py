@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -477,27 +478,74 @@ def export_clustering_outputs(
     return cluster_labels_df, clustering_metadata
 
 
-def run_clustering(root: Path | None = None, save_figures: bool = True) -> dict[str, object]:
-    """Execute the full K-Means experiment suite from raw CSV to saved artifacts."""
+def _load_raw_features(root: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame, Path]:
+    """Load and validate raw wholesale data, returning (df, X_raw, project_root)."""
     project_root = resolve_project_root() if root is None else Path(root)
-    data_path = project_root / RAW_DATA_RELPATH
+    df = load_wholesale_data(project_root / RAW_DATA_RELPATH)
+    validate_raw_dataset(df)
+    X_raw, _ = split_features_context(df)
+    return df, X_raw, project_root
+
+
+def _build_cli_parser() -> argparse.ArgumentParser:
+    """Build single-feature CLI parser (full pipeline orchestration lives in main.py)."""
+    parser = argparse.ArgumentParser(
+        prog="python -m src.clustering",
+        description="Run a specific clustering feature (load-data, preprocess, kmeans, stability, pca, plot, export).",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="Optional project root path.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers.add_parser("load-data", help="Load and validate raw wholesale dataset.")
+    subparsers.add_parser("preprocess", help="Build StandardScaler and log1p -> StandardScaler spaces.")
+    subparsers.add_parser("kmeans", help="Run K-Means grid (k=2..6) and print metrics table.")
+    subparsers.add_parser("stability", help="Run 10-seed ARI stability evaluation (k=2, 3, 4).")
+    subparsers.add_parser("pca", help="Fit selected K-Means and compute 2D PCA projection.")
+    subparsers.add_parser("plot", help="Generate and save clustering figures to docs/images/clustering/.")
+    subparsers.add_parser("export", help="Export cluster labels, metrics CSV, and metadata JSON.")
+    return parser
+
+
+def _cli(argv: list[str] | None = None) -> None:
+    args = _build_cli_parser().parse_args(argv)
+    df, X_raw, project_root = _load_raw_features(args.root)
     out_dir = project_root / PROCESSED_DIR_RELPATH
     fig_dir = project_root / "docs/images/clustering"
 
-    df = load_wholesale_data(data_path)
-    validate_raw_dataset(df)
-    X_raw, _ = split_features_context(df)
+    if args.command == "load-data":
+        print(f"Loaded {len(df)} rows from {RAW_DATA_RELPATH}; spending features: {list(X_raw.columns)}")
+        return
+
     pipelines = build_preprocessing_spaces(X_raw, processed_dir=out_dir)
+    if args.command == "preprocess":
+        for name, X in pipelines.items():
+            print(f"{name}: shape={X.shape}")
+        return
+
+    if args.command == "stability":
+        stability_df, _ = evaluate_seed_stability(pipelines[SELECTED_PIPELINE])
+        print(stability_df.to_string(index=False))
+        return
 
     metrics_df, models, labels_store = run_kmeans_grid(pipelines)
-    X_log_std = pipelines[SELECTED_PIPELINE]
-    stability_df, stability_rows = evaluate_seed_stability(X_log_std)
+    if args.command == "kmeans":
+        print(metrics_df.to_string(index=False))
+        return
 
+    X_log_std = pipelines[SELECTED_PIPELINE]
     selected_model = models[(SELECTED_PIPELINE, SELECTED_K)]
     selected_labels = labels_store[(SELECTED_PIPELINE, SELECTED_K)]
     coords, centroids_2d, evr = fit_pca_2d(X_log_std, selected_model)
 
-    if save_figures:
+    if args.command == "pca":
+        print(f"PCA 2D explained variance ratio: PC1={evr[0]:.4f}, PC2={evr[1]:.4f}, total={evr.sum():.4f}")
+        return
+
+    if args.command == "plot":
         for fig in (
             plot_elbow_comparison(metrics_df, fig_dir / "elbow_sse_comparison.png"),
             plot_silhouette_comparison(metrics_df, fig_dir / "silhouette_comparison.png"),
@@ -509,26 +557,23 @@ def run_clustering(root: Path | None = None, save_figures: bool = True) -> dict[
             ),
         ):
             plt.close(fig)
+        print(f"Saved clustering figures to {fig_dir}")
+        return
 
-    cluster_labels_df, clustering_metadata = export_clustering_outputs(
-        df.index,
-        X_log_std,
-        selected_model,
-        selected_labels,
-        metrics_df,
-        evr,
-        stability_rows,
-        out_dir,
-    )
-    return {
-        "metrics_df": metrics_df,
-        "stability_df": stability_df,
-        "cluster_labels_df": cluster_labels_df,
-        "clustering_metadata": clustering_metadata,
-        "evr": evr,
-    }
+    if args.command == "export":
+        _, stability_rows = evaluate_seed_stability(X_log_std)
+        export_clustering_outputs(
+            df.index,
+            X_log_std,
+            selected_model,
+            selected_labels,
+            metrics_df,
+            evr,
+            stability_rows,
+            out_dir,
+        )
+        print(f"Exported clustering outputs to {out_dir}")
 
 
 if __name__ == "__main__":
-    run_clustering()
-    print("Clustering completed: data/processed/ and docs/images/clustering/ updated.")
+    _cli()
